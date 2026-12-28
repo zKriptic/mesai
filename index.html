@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Mesai Takip Uygulaması</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Sayı girişlerinde okları gizle */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Takvim hücresi dokunma efekti */
+    .cal-day {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .cal-day:active {
+      transform: scale(0.95);
+    }
+
+    /* Modal animasyonu */
+    .modal-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .modal-panel {
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-10">
+
+  <!-- Üst Başlık -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h1 class="text-lg font-bold tracking-tight text-slate-900">Mesai Takip</h1>
+      </div>
+      <span id="headerMonthBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600"></span>
+    </div>
+  </header>
+
+  <!-- Ana İçerik (İstenen Kesin Sıralama) -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-4">
+
+    <!-- 1) TOPLAM MESAİ SAATİ -->
+    <section aria-label="Toplam Mesai Saati" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Mesai Saati</p>
+          <p class="mt-1 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+            <span id="totalHoursDisplay">0</span>
+            <span class="text-base font-semibold text-slate-500 ml-1">saat</span>
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 sm:w-auto w-full">
+          <!-- 1,5 Kat Saat Toplamı -->
+          <div class="rounded-xl bg-indigo-50 border border-indigo-100 px-3.5 py-2.5">
+            <p class="text-[11px] font-semibold text-indigo-700">1,5 Kat Mesai</p>
+            <p class="text-lg font-bold text-indigo-900 leading-tight mt-0.5">
+              <span id="hours15Display">0</span> <span class="text-xs font-medium text-indigo-700">sa</span>
+            </p>
+          </div>
+          <!-- 2 Kat Saat Toplamı -->
+          <div class="rounded-xl bg-amber-50 border border-amber-100 px-3.5 py-2.5">
+            <p class="text-[11px] font-semibold text-amber-700">2 Kat (Çift)</p>
+            <p class="text-lg font-bold text-amber-900 leading-tight mt-0.5">
+              <span id="hours20Display">0</span> <span class="text-xs font-medium text-amber-700">sa</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2) TOPLAM MESAİ KAZANCI (TL) -->
+    <section aria-label="Toplam Mesai Kazancı" class="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-2xl shadow-md p-5 sm:p-6 text-white">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-100">Toplam Mesai Kazancı</p>
+          <p id="totalEarningsDisplay" class="mt-1.5 text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums">
+            0,00 ₺
+          </p>
+          <p id="salaryWarningText" class="hidden mt-2 text-xs font-medium text-emerald-100 bg-white/15 inline-block px-2.5 py-1 rounded-lg">
+            Kazanç hesabı için lütfen aşağıdan net aylık maaşınızı kaydedin.
+          </p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3) NET AYLIK MAAŞ GİRİŞ ALANI -->
+    <section aria-label="Net Aylık Maaş" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <label for="salaryInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+        Net Aylık Maaş (TL)
+      </label>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <input
+            type="number"
+            id="salaryInput"
+            step="0.01"
+            min="0"
+            inputmode="decimal"
+            placeholder="Net maaşınızı girin"
+            class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none px-4 py-3 text-base font-semibold text-slate-900 transition"
+          />
+          <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">₺</span>
+        </div>
+        <button
+          id="saveSalaryBtn"
+          type="button"
+          class="rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold px-5 py-3 text-sm transition shadow-sm shrink-0"
+        >
+          Kaydet
+        </button>
+      </div>
+
+      <!-- Maaş girildikten sonra gösterilen saatlik ücret bilgi şeridi -->
+      <div id="ratesStrip" class="hidden mt-3.5 pt-3.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-50 rounded-xl py-2 px-1">
+          <p class="text-[10px] font-semibold text-slate-500 uppercase">Saatlik</p>
+          <p id="rateBaseDisplay" class="text-xs sm:text-sm font-bold text-slate-800 tabular-nums mt-0.5">0,00 ₺</p>
+        </div>
+        <div class="bg-indigo-50 rounded-xl py-2 px-1">
+          <p class="text-[10px] font-semibold text-indigo-600 uppercase">1,5 Kat</p>
+          <p id="rate15Display" class="text-xs sm:text-sm font-bold text-indigo-900 tabular-nums mt-0.5">0,00 ₺</p>
+        </div>
+        <div class="bg-amber-50 rounded-xl py-2 px-1">
+          <p class="text-[10px] font-semibold text-amber-600 uppercase">2 Kat</p>
+          <p id="rate20Display" class="text-xs sm:text-sm font-bold text-amber-900 tabular-nums mt-0.5">0,00 ₺</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) AYLIK TAKVİM -->
+    <section aria-label="Aylık Takvim" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-5">
+      <!-- Ay Geçiş Kontrolleri -->
+      <div class="flex items-center justify-between mb-4">
+        <button
+          id="prevMonthBtn"
+          type="button"
+          aria-label="Önceki Ay"
+          class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center text-slate-700 transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <h2 id="calendarTitle" class="text-base sm:text-lg font-bold text-slate-900 capitalize"></h2>
+
+        <button
+          id="nextMonthBtn"
+          type="button"
+          aria-label="Sonraki Ay"
+          class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center text-slate-700 transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Haftanın Günleri (Pazartesi Başlangıçlı) -->
+      <div class="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5 text-center">
+        <div class="text-[11px] font-bold text-slate-500 py-1">Pzt</div>
+        <div class="text-[11px] font-bold text-slate-500 py-1">Sal</div>
+        <div class="text-[11px] font-bold text-slate-500 py-1">Çar</div>
+        <div class="text-[11px] font-bold text-slate-500 py-1">Per</div>
+        <div class="text-[11px] font-bold text-slate-500 py-1">Cum</div>
+        <div class="text-[11px] font-bold text-amber-600 py-1">Cmt</div>
+        <div class="text-[11px] font-bold text-rose-600 py-1">Paz</div>
+      </div>
+
+      <!-- Takvim Günleri -->
+      <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
+
+      <!-- Renk Açıklaması -->
+      <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-4 text-[11px] font-medium text-slate-500">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> 1,5 Kat
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> 2 Kat (Çift)
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-amber-500"></span> Karma
+        </span>
+      </div>
+    </section>
+
+    <!-- 5) GÜNLÜK MESAİ KAYITLARI -->
+    <section aria-label="Günlük Mesai Kayıtları" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h2 class="text-base font-bold text-slate-900">Günlük Mesai Kayıtları</h2>
+        <button
+          id="resetMonthBtn"
+          type="button"
+          class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-100 px-3 py-1.5 rounded-lg transition"
+        >
+          Bu Ayı Sıfırla
+        </button>
+      </div>
+
+      <div id="recordsList" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- MESAİ EKLEME / GÖRÜNTÜLEME MODALI -->
+  <div id="overtimeModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalOverlay" class="modal-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+
+    <div class="modal-panel relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <!-- Modal Başlık -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mesai Girişi</p>
+          <h3 id="modalDateTitle" class="text-base font-bold text-slate-900 mt-0.5"></h3>
+        </div>
+        <button
+          id="closeModalBtn"
+          type="button"
+          aria-label="Kapat"
+          class="w-9 h-9 rounded-xl hover:bg-slate-200/70 flex items-center justify-center text-slate-500 transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Gövde -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <form id="overtimeForm" class="space-y-4" novalidate>
+          <!-- Saat Girişi -->
+          <div>
+            <label for="hoursInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Mesai Süresi (Saat)
+            </label>
+            <input
+              type="number"
+              id="hoursInput"
+              step="0.5"
+              min="0.5"
+              inputmode="decimal"
+              placeholder="Örn: 2 veya 3.5"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none px-4 py-3 text-base font-semibold text-slate-900 transition"
+            />
+          </div>
+
+          <!-- Mesai Katsayısı Seçimi -->
+          <div>
+            <span class="block text-xs font-semibold text-slate-700 mb-1.5">Mesai Türü</span>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="cursor-pointer">
+                <input type="radio" name="multiplier" value="1.5" checked class="peer sr-only" />
+                <div class="rounded-xl border-2 border-slate-200 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 p-3 text-center transition">
+                  <p class="text-sm font-bold text-slate-800 peer-checked:text-indigo-900">1,5 Kat Mesai</p>
+                  <p id="modalPreview15" class="text-[11px] font-medium text-slate-500 mt-0.5">—</p>
+                </div>
+              </label>
+
+              <label class="cursor-pointer">
+                <input type="radio" name="multiplier" value="2" class="peer sr-only" />
+                <div class="rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 p-3 text-center transition">
+                  <p class="text-sm font-bold text-slate-800 peer-checked:text-amber-900">2 Kat (Çift)</p>
+                  <p id="modalPreview20" class="text-[11px] font-medium text-slate-500 mt-0.5">—</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Açıklama -->
+          <div>
+            <label for="noteInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Açıklama <span class="font-normal text-slate-400">(İsteğe bağlı)</span>
+            </label>
+            <input
+              type="text"
+              id="noteInput"
+              maxlength="120"
+              placeholder="Örn: Hafta sonu vardiyası"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none px-4 py-2.5 text-sm text-slate-900 transition"
+            />
+          </div>
+
+          <!-- Butonlar -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              id="cancelModalBtn"
+              class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 text-sm transition"
+            >
+              İptal
+            </button>
+            <button
+              type="submit"
+              class="rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold py-3 text-sm transition shadow-sm"
+            >
+              Kaydet
+            </button>
+          </div>
+        </form>
+
+        <!-- Seçili Güne Ait Mevcut Kayıtlar -->
+        <div id="modalExistingWrapper" class="hidden pt-4 border-t border-slate-100">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
+            Bu Günün Kayıtları
+          </h4>
+          <div id="modalExistingList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ÖZEL ONAY MODALI (alert/confirm yerine) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-5">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Onay</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mt-1.5"></p>
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button
+          id="confirmCancelBtn"
+          type="button"
+          class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-2.5 text-sm transition"
+        >
+          Vazgeç
+        </button>
+        <button
+          id="confirmOkBtn"
+          type="button"
+          class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 text-sm transition"
+        >
+          Evet, Sil
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BİLDİRİM (TOAST) -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] opacity-0 transition-all duration-200 translate-y-2">
+    <div id="toastInner" class="rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- SABİTLER VE LOCALSTORAGE ANAHTARLARI ---
+      const STORAGE_SALARY_KEY = 'mesai_takip_net_salary_v1';
+      const STORAGE_RECORDS_KEY = 'mesai_takip_records_v1';
+
+      const MONTH_NAMES = [
+        'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+        'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+      ];
+      const DAY_NAMES = [
+        'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
+      ];
+
+      // --- UYGULAMA DURUMU ---
+      const now = new Date();
+      let currentYear = now.getFullYear();
+      let currentMonth = now.getMonth(); // 0-11
+      let selectedDateKey = null; // 'YYYY-MM-DD'
+      let netSalary = loadSalary();
+      let allRecords = loadRecords(); // { 'YYYY-MM-DD': [ { id, hours, multiplier, note } ] }
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // --- DOM REFERANSLARI ---
+      const headerMonthBadge = document.getElementById('headerMonthBadge');
+      const totalHoursDisplay = document.getElementById('totalHoursDisplay');
+      const hours15Display = document.getElementById('hours15Display');
+      const hours20Display = document.getElementById('hours20Display');
+      const totalEarningsDisplay = document.getElementById('totalEarningsDisplay');
+      const salaryWarningText = document.getElementById('salaryWarningText');
+
+      const salaryInput = document.getElementById('salaryInput');
+      const saveSalaryBtn = document.getElementById('saveSalaryBtn');
+      const ratesStrip = document.getElementById('ratesStrip');
+      const rateBaseDisplay = document.getElementById('rateBaseDisplay');
+      const rate15Display = document.getElementById('rate15Display');
+      const rate20Display = document.getElementById('rate20Display');
+
+      const prevMonthBtn = document.getElementById('prevMonthBtn');
+      const nextMonthBtn = document.getElementById('nextMonthBtn');
+      const calendarTitle = document.getElementById('calendarTitle');
+      const calendarGrid = document.getElementById('calendarGrid');
+
+      const recordsList = document.getElementById('recordsList');
+      const resetMonthBtn = document.getElementById('resetMonthBtn');
+
+      const overtimeModal = document.getElementById('overtimeModal');
+      const modalOverlay = document.getElementById('modalOverlay');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const cancelModalBtn = document.getElementById('cancelModalBtn');
+      const modalDateTitle = document.getElementById('modalDateTitle');
+      const overtimeForm = document.getElementById('overtimeForm');
+      const hoursInput = document.getElementById('hoursInput');
+      const noteInput = document.getElementById('noteInput');
+      const modalPreview15 = document.getElementById('modalPreview15');
+      const modalPreview20 = document.getElementById('modalPreview20');
+      const modalExistingWrapper = document.getElementById('modalExistingWrapper');
+      const modalExistingList = document.getElementById('modalExistingList');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmMessage = document.getElementById('confirmMessage');
+      const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+      const confirmOkBtn = document.getElementById('confirmOkBtn');
+
+      const toast = document.getElementById('toast');
+      const toastInner = document.getElementById('toastInner');
+
+      // --- YARDIMCI FONKSİYONLAR ---
+      function loadSalary() {
+        try {
+          const val = localStorage.getItem(STORAGE_SALARY_KEY);
+          if (!val) return null;
+          const num = parseFloat(val);
+          return Number.isFinite(num) && num > 0 ? num : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveSalaryToStorage(value) {
+        try {
+          if (value === null) {
+            localStorage.removeItem(STORAGE_SALARY_KEY);
+          } else {
+            localStorage.setItem(STORAGE_SALARY_KEY, String(value));
+          }
+        } catch (e) {
+          showToast('Hafıza kaydı yapılamadı.', 'error');
+        }
+      }
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_RECORDS_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveRecordsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(allRecords));
+        } catch (e) {
+          showToast('Kayıtlar tarayıcı hafızasına yazılamadı.', 'error');
+        }
+      }
+
+      // Kuruş hassasiyetli para formatlama (tr-TR)
+      function formatCurrency(amount) {
+        return new Intl.NumberFormat('tr-TR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(amount) + ' ₺';
+      }
+
+      // Saat formatlama (gereksiz .00 olmadan)
+      function formatHours(hours) {
+        const rounded = Math.round(hours * 100) / 100;
+        return new Intl.NumberFormat('tr-TR', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2
+        }).format(rounded);
+      }
+
+      // Tarih anahtarı üretimi: YYYY-MM-DD
+      function toDateKey(year, month, day) {
+        const m = String(month + 1).padStart(2, '0');
+        const d = String(day).padStart(2, '0');
+        return `${year}-${m}-${d}`;
+      }
+
+      function formatLongDate(dateKey) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        return `${d} ${MONTH_NAMES[m - 1]} ${y} ${DAY_NAMES[dateObj.getDay()]}`;
+      }
+
+      // Saatlik ücret hesabı (kuruş hassasiyeti için doğrudan bölme)
+      function getRates() {
+        if (!netSalary || netSalary <= 0) return null;
+        const base = netSalary / 200;
+        return {
+          base,
+          rate15: base * 1.5,
+          rate20: base * 2
+        };
+      }
+
+      function calculateEntryEarnings(hours, multiplier) {
+        const rates = getRates();
+        if (!rates) return 0;
+        const hourlyRate = multiplier === 2 ? rates.rate20 : rates.rate15;
+        return Math.round((hours * hourlyRate + Number.EPSILON) * 100) / 100;
+      }
+
+      function showToast(message, type = 'info') {
+        toastInner.textContent = message;
+        if (type === 'error') {
+          toastInner.className = 'rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg whitespace-nowrap';
+        } else if (type === 'success') {
+          toastInner.className = 'rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg whitespace-nowrap';
+        } else {
+          toastInner.className = 'rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg whitespace-nowrap';
+        }
+
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2600);
+      }
+
+      function openConfirm(title, message, okLabel, onConfirm) {
+        confirmTitle.textContent = title;
+        confirmMessage.textContent = message;
+        confirmOkBtn.textContent = okLabel || 'Evet, Sil';
+        confirmCallback = onConfirm;
+        confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      // --- MAAŞ BÖLÜMÜNÜ GÜNCELLE ---
+      function renderSalarySection() {
+        const rates = getRates();
+        if (rates) {
+          ratesStrip.classList.remove('hidden');
+          salaryWarningText.classList.add('hidden');
+          rateBaseDisplay.textContent = formatCurrency(rates.base);
+          rate15Display.textContent = formatCurrency(rates.rate15);
+          rate20Display.textContent = formatCurrency(rates.rate20);
+        } else {
+          ratesStrip.classList.add('hidden');
+          salaryWarningText.classList.remove('hidden');
+        }
+      }
+
+      // --- SEÇİLİ AYIN TOPLAMLARINI HESAPLA VE GÖSTER ---
+      function getMonthPrefix(year, month) {
+        return `${year}-${String(month + 1).padStart(2, '0')}-`;
+      }
+
+      function renderSummary() {
+        const prefix = getMonthPrefix(currentYear, currentMonth);
+        let h15 = 0;
+        let h20 = 0;
+
+        Object.keys(allRecords).forEach((dateKey) => {
+          if (!dateKey.startsWith(prefix)) return;
+          const dayEntries = allRecords[dateKey];
+          if (!Array.isArray(dayEntries)) return;
+
+          dayEntries.forEach((entry) => {
+            if (Number(entry.multiplier) === 2) {
+              h20 += Number(entry.hours);
+            } else {
+              h15 += Number(entry.hours);
+            }
+          });
+        });
+
+        const totalHours = h15 + h20;
+        totalHoursDisplay.textContent = formatHours(totalHours);
+        hours15Display.textContent = formatHours(h15);
+        hours20Display.textContent = formatHours(h20);
+
+        const rates = getRates();
+        if (rates) {
+          const earnings = (h15 * rates.rate15) + (h20 * rates.rate20);
+          totalEarningsDisplay.textContent = formatCurrency(earnings);
+        } else {
+          totalEarningsDisplay.textContent = '0,00 ₺';
+        }
+
+        const label = `${MONTH_NAMES[currentMonth]} ${currentYear}`;
+        headerMonthBadge.textContent = label;
+        calendarTitle.textContent = label;
+      }
+
+      // --- TAKVİMİ ÇİZ (PAZARTESİ BAŞLANGIÇLI) ---
+      function renderCalendar() {
+        calendarGrid.innerHTML = '';
+
+        const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+        // JS'de 0=Pazar, 1=Pzt ... 6=Cmt -> Pzt=0, ..., Paz=6 dönüşümü
+        const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+        const todayKey = toDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+
+        // Boş hücreler (önceki aydan)
+        for (let i = 0; i < startOffset; i++) {
+          const emptyCell = document.createElement('div');
+          emptyCell.className = 'aspect-square rounded-xl bg-slate-50/50';
+          calendarGrid.appendChild(emptyCell);
+        }
+
+        // Ayın günleri
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = toDateKey(currentYear, currentMonth, day);
+          const entries = Array.isArray(allRecords[dateKey]) ? allRecords[dateKey] : [];
+
+          let has15 = false;
+          let has20 = false;
+          let dayTotalHours = 0;
+
+          entries.forEach((e) => {
+            dayTotalHours += Number(e.hours);
+            if (Number(e.multiplier) === 2) has20 = true;
+            else has15 = true;
+          });
+
+          const isToday = dateKey === todayKey;
+
+          let bgClass = 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-800';
+          let badgeClass = '';
+
+          if (entries.length > 0) {
+            if (has15 && has20) {
+              bgClass = 'bg-gradient-to-br from-indigo-50 to-amber-50 border-indigo-300 text-slate-900';
+              badgeClass = 'bg-slate-900 text-white';
+            } else if (has20) {
+              bgClass = 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-950';
+              badgeClass = 'bg-amber-500 text-white';
+            } else {
+              bgClass = 'bg-indigo-50 hover:bg-indigo-100 border-indigo-300 text-indigo-950';
+              badgeClass = 'bg-indigo-600 text-white';
+            }
+          }
+
+          if (isToday) {
+            bgClass += ' ring-2 ring-slate-900/20';
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `cal-day relative aspect-square rounded-xl border flex flex-col items-center justify-center p-1 cursor-pointer ${bgClass}`;
+          btn.setAttribute('aria-label', `${day} ${MONTH_NAMES[currentMonth]} ${currentYear}`);
+
+          const numSpan = document.createElement('span');
+          numSpan.className = `text-xs sm:text-sm font-bold leading-none ${isToday ? 'underline decoration-2 underline-offset-2' : ''}`;
+          numSpan.textContent = String(day);
+          btn.appendChild(numSpan);
+
+          if (dayTotalHours > 0) {
+            const hoursBadge = document.createElement('span');
+            hoursBadge.className = `mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${badgeClass}`;
+            hoursBadge.textContent = `${formatHours(dayTotalHours)}s`;
+            btn.appendChild(hoursBadge);
+          }
+
+          btn.addEventListener('click', () => openDayModal(dateKey));
+          calendarGrid.appendChild(btn);
+        }
+      }
+
+      // --- GÜNLÜK KAYITLAR LİSTESİNİ ÇİZ ---
+      function renderRecordsList() {
+        const prefix = getMonthPrefix(currentYear, currentMonth);
+        const flatEntries = [];
+
+        Object.keys(allRecords)
+          .filter((dateKey) => dateKey.startsWith(prefix))
+          .sort()
+          .forEach((dateKey) => {
+            const entries = allRecords[dateKey];
+            if (!Array.isArray(entries)) return;
+            entries.forEach((entry) => {
+              flatEntries.push({ ...entry, dateKey });
+            });
+          });
+
+        if (flatEntries.length === 0) {
+          resetMonthBtn.classList.add('hidden');
+          recordsList.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+              <p class="text-sm font-medium text-slate-500">Bu aya ait mesai kaydı bulunmuyor.</p>
+              <p class="text-xs text-slate-400 mt-1">Takvimden bir güne dokunarak mesai ekleyebilirsiniz.</p>
+            </div>
+          `;
+          return;
+        }
+
+        resetMonthBtn.classList.remove('hidden');
+        recordsList.innerHTML = '';
+
+        const hasSalary = Boolean(getRates());
+
+        flatEntries.forEach((entry) => {
+          const isDouble = Number(entry.multiplier) === 2;
+          const earnings = calculateEntryEarnings(Number(entry.hours), Number(entry.multiplier));
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-white transition';
+
+          const left = document.createElement('div');
+          left.className = 'min-w-0 flex-1';
+
+          const topLine = document.createElement('div');
+          topLine.className = 'flex flex-wrap items-center gap-2';
+
+          const dateText = document.createElement('span');
+          dateText.className = 'text-xs sm:text-sm font-bold text-slate-900';
+          dateText.textContent = formatLongDate(entry.dateKey);
+
+          const typeBadge = document.createElement('span');
+          typeBadge.className = isDouble
+            ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800'
+            : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+          typeBadge.textContent = isDouble ? '2 Kat' : '1,5 Kat';
+
+          topLine.appendChild(dateText);
+          topLine.appendChild(typeBadge);
+          left.appendChild(topLine);
+
+          const metaLine = document.createElement('p');
+          metaLine.className = 'text-xs text-slate-600 mt-1 truncate';
+          const hoursLabel = `${formatHours(Number(entry.hours))} saat`;
+          metaLine.textContent = entry.note ? `${hoursLabel} • ${entry.note}` : hoursLabel;
+          left.appendChild(metaLine);
+
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-2.5 shrink-0';
+
+          const amountSpan = document.createElement('span');
+          amountSpan.className = 'text-xs sm:text-sm font-bold text-emerald-700 tabular-nums';
+          amountSpan.textContent = hasSalary ? formatCurrency(earnings) : '—';
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'text-xs font-semibold text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg transition';
+          deleteBtn.textContent = 'Sil';
+          deleteBtn.addEventListener('click', () => confirmDeleteEntry(entry.dateKey, entry.id));
+
+          right.appendChild(amountSpan);
+          right.appendChild(deleteBtn);
+
+          row.appendChild(left);
+          row.appendChild(right);
+          recordsList.appendChild(row);
+        });
+      }
+
+      // --- MODAL İŞLEMLERİ ---
+      function openDayModal(dateKey) {
+        selectedDateKey = dateKey;
+        modalDateTitle.textContent = formatLongDate(dateKey);
+        hoursInput.value = '';
+        noteInput.value = '';
+
+        // Varsayılan 1,5 kat seçili olsun
+        const radio15 = overtimeForm.querySelector('input[name="multiplier"][value="1.5"]');
+        if (radio15) radio15.checked = true;
+
+        updateModalRatePreviews();
+        renderModalExistingEntries();
+
+        overtimeModal.classList.remove('hidden');
+        setTimeout(() => hoursInput.focus(), 100);
+      }
+
+      function closeDayModal() {
+        overtimeModal.classList.add('hidden');
+        selectedDateKey = null;
+      }
+
+      function updateModalRatePreviews() {
+        const rates = getRates();
+        const hours = parseFloat(hoursInput.value);
+
+        if (!rates) {
+          modalPreview15.textContent = 'Maaş girilmedi';
+          modalPreview20.textContent = 'Maaş girilmedi';
+          return;
+        }
+
+        if (Number.isFinite(hours) && hours > 0) {
+          modalPreview15.textContent = formatCurrency(hours * rates.rate15);
+          modalPreview20.textContent = formatCurrency(hours * rates.rate20);
+        } else {
+          modalPreview15.textContent = `${formatCurrency(rates.rate15)} / sa`;
+          modalPreview20.textContent = `${formatCurrency(rates.rate20)} / sa`;
+        }
+      }
+
+      function renderModalExistingEntries() {
+        if (!selectedDateKey) return;
+        const entries = Array.isArray(allRecords[selectedDateKey]) ? allRecords[selectedDateKey] : [];
+
+        if (entries.length === 0) {
+          modalExistingWrapper.classList.add('hidden');
+          modalExistingList.innerHTML = '';
+          return;
+        }
+
+        modalExistingWrapper.classList.remove('hidden');
+        modalExistingList.innerHTML = '';
+
+        const hasSalary = Boolean(getRates());
+
+        entries.forEach((entry) => {
+          const isDouble = Number(entry.multiplier) === 2;
+          const earnings = calculateEntryEarnings(Number(entry.hours), Number(entry.multiplier));
+
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+          info.innerHTML = `
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-900">${formatHours(Number(entry.hours))} saat</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isDouble ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
+                ${isDouble ? '2 Kat' : '1,5 Kat'}
+              </span>
+            </div>
+            ${entry.note ? `<p class="text-[11px] text-slate-500 truncate mt-0.5"></p>` : ''}
+          `;
+          if (entry.note) {
+            const p = info.querySelector('p');
+            if (p) p.textContent = entry.note;
+          }
+
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-2 shrink-0';
+
+          const money = document.createElement('span');
+          money.className = 'text-xs font-bold text-emerald-700 tabular-nums';
+          money.textContent = hasSalary ? formatCurrency(earnings) : '—';
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 transition';
+          del.textContent = 'Sil';
+          del.addEventListener('click', () => confirmDeleteEntry(selectedDateKey, entry.id));
+
+          right.appendChild(money);
+          right.appendChild(del);
+          item.appendChild(info);
+          item.appendChild(right);
+          modalExistingList.appendChild(item);
+        });
+      }
+
+      // --- SİLME VE SIFIRLAMA ---
+      function confirmDeleteEntry(dateKey, entryId) {
+        openConfirm(
+          'Mesai Kaydını Sil',
+          'Bu mesai kaydını silmek istediğinize emin misiniz?',
+          'Evet, Sil',
+          () => {
+            if (!Array.isArray(allRecords[dateKey])) return;
+            allRecords[dateKey] = allRecords[dateKey].filter((e) => e.id !== entryId);
+            if (allRecords[dateKey].length === 0) {
+              delete allRecords[dateKey];
+            }
+            saveRecordsToStorage();
+            renderAll();
+            if (selectedDateKey === dateKey) {
+              renderModalExistingEntries();
+            }
+            showToast('Mesai kaydı silindi.', 'success');
+          }
+        );
+      }
+
+      function confirmResetMonth() {
+        const label = `${MONTH_NAMES[currentMonth]} ${currentYear}`;
+        openConfirm(
+          'Ayı Sıfırla',
+          `${label} ayına ait tüm mesai kayıtları kalıcı olarak silinecek. Emin misiniz?`,
+          'Ayı Sıfırla',
+          () => {
+            const prefix = getMonthPrefix(currentYear, currentMonth);
+            Object.keys(allRecords).forEach((dateKey) => {
+              if (dateKey.startsWith(prefix)) {
+                delete allRecords[dateKey];
+              }
+            });
+            saveRecordsToStorage();
+            renderAll();
+            showToast(`${label} kayıtları sıfırlandı.`, 'success');
+          }
+        );
+      }
+
+      // --- TÜM EKRANI YENİDEN ÇİZ ---
+      function renderAll() {
+        renderSalarySection();
+        renderSummary();
+        renderCalendar();
+        renderRecordsList();
+      }
+
+      // --- EVENT LISTENERS ---
+      saveSalaryBtn.addEventListener('click', () => {
+        const raw = salaryInput.value.replace(',', '.').trim();
+        const value = parseFloat(raw);
+        if (!Number.isFinite(value) || value <= 0) {
+          showToast('Lütfen geçerli bir net maaş tutarı girin.', 'error');
+          salaryInput.focus();
+          return;
+        }
+        netSalary = value;
+        saveSalaryToStorage(netSalary);
+        renderAll();
+        showToast('Net aylık maaş kaydedildi.', 'success');
+      });
+
+      salaryInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveSalaryBtn.click();
+        }
+      });
+
+      prevMonthBtn.addEventListener('click', () => {
+        currentMonth -= 1;
+        if (currentMonth < 0) {
+          currentMonth = 11;
+          currentYear -= 1;
+        }
+        renderAll();
+      });
+
+      nextMonthBtn.addEventListener('click', () => {
+        currentMonth += 1;
+        if (currentMonth > 11) {
+          currentMonth = 0;
+          currentYear += 1;
+        }
+        renderAll();
+      });
+
+      hoursInput.addEventListener('input', updateModalRatePreviews);
+
+      overtimeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!selectedDateKey) return;
+
+        const rawHours = hoursInput.value.replace(',', '.').trim();
+        const hours = parseFloat(rawHours);
+
+        if (!Number.isFinite(hours) || hours <= 0) {
+          showToast('Lütfen sıfırdan büyük geçerli bir saat girin.', 'error');
+          hoursInput.focus();
+          return;
+        }
+
+        const checkedRadio = overtimeForm.querySelector('input[name="multiplier"]:checked');
+        const multiplier = checkedRadio ? parseFloat(checkedRadio.value) : 1.5;
+        const note = noteInput.value.trim();
+
+        const newEntry = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          hours,
+          multiplier,
+          note
+        };
+
+        if (!Array.isArray(allRecords[selectedDateKey])) {
+          allRecords[selectedDateKey] = [];
+        }
+        allRecords[selectedDateKey].push(newEntry);
+        saveRecordsToStorage();
+
+        renderAll();
+        closeDayModal();
+        showToast('Mesai kaydı eklendi.', 'success');
+      });
+
+      closeModalBtn.addEventListener('click', closeDayModal);
+      cancelModalBtn.addEventListener('click', closeDayModal);
+      modalOverlay.addEventListener('click', closeDayModal);
+
+      resetMonthBtn.addEventListener('click', confirmResetMonth);
+
+      confirmCancelBtn.addEventListener('click', closeConfirm);
+      confirmOkBtn.addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') {
+          confirmCallback();
+        }
+        closeConfirm();
+      });
+
+      // ESC tuşu ile modalları kapat
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!confirmModal.classList.contains('hidden')) {
+            closeConfirm();
+          } else if (!overtimeModal.classList.contains('hidden')) {
+            closeDayModal();
+          }
+        }
+      });
+
+      // --- BAŞLANGIÇ ---
+      if (netSalary !== null) {
+        salaryInput.value = netSalary;
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
